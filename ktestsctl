@@ -67,17 +67,42 @@ ktestsctl_mysql() {
 		INSTALL_DBUID_TABLES=yes CHARSET="latin1" kamdbctl create
 }
 
-# execute one or more test units
-ktestsrun() {
-	echo "=== unit tests execution start ==="
-	echo "running test units at: ${LOGDATE}" >"${LOGFILE}"
-	echo "" >>"${LOGFILE}"
+get_list() {
 	if [ $# -lt 1 ] ; then
 		UNITSLIST=$(find units/t* -maxdepth 1 -type d)
 	else
 		UNITSLIST=$(find "units/${1}*" -maxdepth 1 -type d)
 	fi
-	EXCLUDEUNIT="^units\/\($(paste -sd'|' excludeunits.txt)\)$"
+	if [ -f "${UNITEXCLUDE}" ] ; then
+		EXCLUDEUNIT="^units\/\($(paste -sd'|' "${UNITEXCLUDE}")\)$"
+	elif [ -n "${UNITEXCLUDE}" ] ; then
+		echo "ERROR: ${UNITEXCLUDE} can't be read"
+	fi
+}
+
+ktestlist() {
+	get_list
+	if [ -f "${UNITEXCLUDE}" ] ; then
+		echo "exclude_file:${UNITEXCLUDE}"
+		echo "=== unit tests excluded ==="
+		cat "${UNITEXCLUDE}"
+	fi
+	echo "=== unit tests ==="
+	for tdir in ${UNITSLIST} ; do
+		if [[ ${tdir} =~ ${EXCLUDEUNIT:-@} ]] ; then
+			continue
+		fi
+		echo "${tdir}"
+	done
+	echo "=== end list ==="
+}
+
+# execute one or more test units
+ktestsrun() {
+	echo "=== unit tests execution start ==="
+	echo "running test units at: ${LOGDATE}" >"${LOGFILE}"
+	echo "" >>"${LOGFILE}"
+	get_list "${1}"
 	for tdir in ${UNITSLIST} ; do
 		if [[ ${tdir} =~ ${EXCLUDEUNIT} ]] ; then
 			echo
@@ -164,13 +189,16 @@ set -- "${CMDPARAMS[@]}" # restore positional parameters
 ### main command switch
 #
 echo
-if [ -n "${KAMRUN}" ] ; then
-	mkdir -p "${KAMRUN}"
-	chmod a+w "${KAMRUN}"
-fi
 
 case $1 in
+	list)
+		ktestlist
+	;;
 	run)
+		if [ -n "${KAMRUN}" ] ; then
+			mkdir -p "${KAMRUN}"
+			chmod a+w "${KAMRUN}"
+		fi
 		if [ $# -lt 2 ] ; then
 			ktestsrun
 		else
