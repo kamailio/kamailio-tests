@@ -1,10 +1,11 @@
 #!/bin/bash
 
+# shellcheck disable=SC1091
 . etc/config
 
 ### version for this script
 VERSION='1.0.1'
-LOGDATE=`date`
+LOGDATE=$(date)
 
 ### return non-zero code if at least one test failed
 TESTS_FAILED=0
@@ -52,15 +53,13 @@ ktestsctl_mysql() {
 
 	sleep 5
 	count=0
-	until ( ktestsctl_mysqld_alive )
-	do
+	until ( ktestsctl_mysqld_alive ) ; do
 		((count++))
-		if [ ${count} -gt 50 ]
-		then
+		if [ ${count} -gt 50 ] ; then
 			echo "error: mysqld did not become ready in time"
 			exit 1
 		fi
-	sleep 0.1
+		sleep 0.1
 	done
 	sleep 1
 	mysqladmin -u root password "${DBROOTPW}"
@@ -71,51 +70,52 @@ ktestsctl_mysql() {
 # execute one or more test units
 ktestsrun() {
 	echo "=== unit tests execution start ==="
-	echo "running test units at: ${LOGDATE}" >${LOGFILE}
-	echo "" >>${LOGFILE}
+	echo "running test units at: ${LOGDATE}" >"${LOGFILE}"
+	echo "" >>"${LOGFILE}"
 	if [ $# -lt 1 ] ; then
-		UNITSLIST=`find units/t* -maxdepth 1 -type d`
+		UNITSLIST=$(find units/t* -maxdepth 1 -type d)
 	else
-		UNITSLIST=`find units/${1}* -maxdepth 1 -type d`
+		UNITSLIST=$(find "units/${1}*" -maxdepth 1 -type d)
 	fi
+	EXCLUDEUNIT="^units\/\($(paste -sd'|' excludeunits.txt)\)$"
 	for tdir in ${UNITSLIST} ; do
-		if [[ ${tdir} =~ $(echo ^units\/\($(paste -sd'|' excludeunits.txt)\)$) ]]; then
+		if [[ ${tdir} =~ ${EXCLUDEUNIT} ]] ; then
 			echo
 			echo "Skipping ${tdir} as requested..."
 			continue
 		fi
-		if [[ -d "${tdir}" && ! -L "${tdir}" ]]; then
-			tname=`basename ${tdir}`
+		if [[ -d "${tdir}" && ! -L "${tdir}" ]] ; then
+			tname=$(basename "${tdir}")
 			texec="${tname}.sh"
 			tpath="${tdir}/${texec}"
 
 			if [[ -f "${tpath}" && -x "${tpath}" ]]; then
 				echo
 				tsummary=""
-				if [[ -f "${tdir}/README.md" ]]; then
-					tsummary=`grep "^Summary: " ${tdir}/README.md | cut -c10-`
+				if [[ -f "${tdir}/README.md" ]] ; then
+					tsummary=$(grep "^Summary: " "${tdir}/README.md" | cut -c10-)
 				fi
-				if [[ ! -z "${tsummary}" ]]; then
-					echo "* test unit ${tname}: ${tsummary}" | tee -a ${LOGFILE}
+				if [[ ! -z "${tsummary}" ]] ; then
+					echo "* test unit ${tname}: ${tsummary}" | tee -a "${LOGFILE}"
 				fi
 				echo "test unit ${tname}: running ..."
-				cd ${tdir}
-				if [ "${UNITOUTPUT}" == "no" ]; then
+				cd "${tdir}" || exit
+				if [ "${UNITOUTPUT}" == "no" ] ; then
 					# save stdout and stderr, then redirect to /dev/null
 					exec 3>&1 4>&2 >/dev/null 2>&1
 				fi
-				./${texec}
+				./"${texec}"
 				ret=$?
-				if [ "${UNITOUTPUT}" == "no" ]; then
+				if [ "${UNITOUTPUT}" == "no" ] ; then
 					# restore stdout and stderr
 					exec 1>&3 2>&4
 				fi
 				cd ../..
 				if [ ! "$ret" -eq 0 ] ; then
-					echo "- test unit ${tname}: failed" | tee -a ${LOGFILE}
+					echo "- test unit ${tname}: failed" | tee -a "${LOGFILE}"
 					TESTS_FAILED=1
 				else
-					echo "- test unit ${tname}: ok" | tee -a ${LOGFILE}
+					echo "- test unit ${tname}: ok" | tee -a "${LOGFILE}"
 				fi
 			fi
 		fi
@@ -124,7 +124,7 @@ ktestsrun() {
 	echo
 	echo "=== unit tests execution report ==="
 	echo
-	cat ${LOGFILE}
+	cat "${LOGFILE}"
 	echo
 	echo "=== unit tests execution end ==="
 	echo
@@ -136,8 +136,7 @@ ktestsrun() {
 ### evaluate first the options
 CMDPARAMS=()
 KTESTSWAIT="no"
-while [[ $# -gt 0 ]]
-do
+while [[ $# -gt 0 ]] ; do
 	key="$1"
 
 	case $key in
@@ -166,8 +165,8 @@ set -- "${CMDPARAMS[@]}" # restore positional parameters
 #
 echo
 if [ -n "${KAMRUN}" ] ; then
-	mkdir -p ${KAMRUN}
-	chmod a+w ${KAMRUN}
+	mkdir -p "${KAMRUN}"
+	chmod a+w "${KAMRUN}"
 fi
 
 case $1 in
@@ -177,7 +176,7 @@ case $1 in
 		else
 			ktestsrun "${2}"
 		fi
-		if [ "${KTESTSWAIT}" == "yes" ]; then
+		if [ "${KTESTSWAIT}" == "yes" ] ; then
 			echo
 			echo "=== waiting ..."
 			echo "=== this option requires to use 'docker run -i ...''"
