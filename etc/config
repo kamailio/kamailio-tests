@@ -10,3 +10,4 @@ KAMPRM=${KAMPRM:--A ACTIVE}
 LOGFILE=/tmp/kamailio-tests.log
 
 UNITOUTPUT=${UNITOUTPUT:-yes}
+UNITEXCLUDE=${UNITEXCLUDE:-excludeunits.txt}
