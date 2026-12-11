@@ -11,7 +11,6 @@ start_kamailio
 start_sipp uas 5080 -sn uas
 start_sipp auto 5072 -sf child_auto.xml
 start_sipp own 5073 -sf child_own.xml
-sleep 1
 run_call uac.xml
 wait_sipp auto
 wait_sipp own

@@ -10,7 +10,6 @@ UNIT=tdlgch0004
 start_kamailio
 start_sipp uas 5080 -sn uas
 start_sipp late 5072 -sf child.xml
-sleep 1
 run_call uac.xml
 wait_sipp late
 

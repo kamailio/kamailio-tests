@@ -11,7 +11,6 @@ start_kamailio
 start_sipp uas 5080 -sn uas
 start_sipp first 5072 -sf child_first.xml
 start_sipp second 5073 -sf child_second.xml
-sleep 1
 run_call uac.xml
 wait_sipp first
 wait_sipp second
