@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<scenario name="rejected child">
+  <recv request="INVITE"/>
+  <send retrans="500">
+    <![CDATA[
+      SIP/2.0 486 Busy Here
+      [last_Via:]
+      [last_From:]
+      [last_To:];tag=far[call_number]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Content-Length: 0
+
+    ]]>
+  </send>
+  <recv request="ACK"/>
+  <pause milliseconds="4000"/>
+</scenario>

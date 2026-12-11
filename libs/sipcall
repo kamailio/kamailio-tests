@@ -1,0 +1,84 @@
+# helpers for units placing calls with sipp
+#
+# Kamailio listens on 127.0.0.1:5060, the caller (uac) uses port 5061 and the
+# callee (uas) port 5080. Further sipp instances play the other end of the calls
+# which Kamailio starts itself.
+#
+# Requires etc/config and libs/utils. UNIT has to be set.
+# shellcheck shell=bash
+
+LOG="/tmp/kamailio-${UNIT}.log"
+FAILED=0
+BGPIDS=""
+
+fail() {
+	echo "FAILED: $*"
+	FAILED=1
+}
+
+# sipp message log of the instance $1
+msglog() {
+	echo "/tmp/sipp-${UNIT}-$1.log"
+}
+
+start_kamailio() {
+	echo "--- start kamailio -f ./kamailio-${UNIT}.cfg"
+	rm -f "${LOG}"
+	${KAMBIN} -P "${KAMPID}" -w "${KAMRUN}" -Y "${KAMRUN}" \
+		-f "./kamailio-${UNIT}.cfg" -a no -dd -E 2>&1 | tee "${LOG}" &
+	sleep 2
+}
+
+# start_sipp <name> <port> <scenario options...>
+start_sipp() {
+	local name=$1 port=$2
+	shift 2
+	rm -f "$(msglog "${name}")"
+	sipp "$@" -i 127.0.0.1 -p "${port}" -m 1 -timeout 40 -timeout_error \
+		-nostdin -trace_msg -message_file "$(msglog "${name}")" \
+		> "/tmp/sipp-${UNIT}-${name}.out" 2>&1 &
+	eval "PID_${name}=$!"
+	BGPIDS="${BGPIDS} $!"
+}
+
+# the sipp instance $1 has to complete its scenario
+wait_sipp() {
+	local pid
+	eval "pid=\$PID_$1"
+	wait "${pid}" || fail "sipp $1 did not complete its scenario"
+}
+
+# run_call <scenario file>: place the call and wait until it is over
+run_call() {
+	start_sipp uac 5061 -sf "$1" 127.0.0.1:5060
+	wait_sipp uac
+}
+
+# expect <file> <extended regexp>
+expect() {
+	grep -a -q -E "$2" "$1" || fail "'$2' not found in $1"
+}
+
+# expect_not <file> <extended regexp>
+expect_not() {
+	if grep -a -q -E "$2" "$1"; then
+		fail "unexpected '$2' in $1"
+	fi
+}
+
+# expect_count <file> <extended regexp> <number of matching lines>
+expect_count() {
+	local count
+	count=$(grep -a -c -E "$2" "$1")
+	[ "${count}" = "$3" ] || fail "'$2' found ${count} times in $1, expected $3"
+}
+
+finish() {
+	local pid
+	kill_pidfile "${KAMPID}"
+	for pid in ${BGPIDS}; do
+		kill "${pid}" 2> /dev/null
+	done
+	sleep 1
+	exit ${FAILED}
+}
