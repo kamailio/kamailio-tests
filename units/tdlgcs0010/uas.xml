@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<scenario name="callee">
+  <recv request="INVITE">
+    <action>
+      <ereg regexp="^ *1 INVITE" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk40"/>
+    </action>
+  </recv>
+  <Reference variables="chk40"/>
+  <send>
+    <![CDATA[
+      SIP/2.0 407 Proxy Authentication Required
+      [last_Via:]
+      [last_From:]
+      [last_To:];tag=chal[call_number]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Proxy-Authenticate: Digest realm="kamailio.org", nonce="abc123"
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+  <recv request="ACK">
+    <action>
+      <ereg regexp="^ *1 ACK" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk41"/>
+    </action>
+  </recv>
+  <Reference variables="chk41"/>
+  <recv request="INVITE">
+    <action>
+      <ereg regexp="^ *2 INVITE" search_in="hdr" header="CSeq:" check_it="true" assign_to="inv"/>
+      <ereg regexp=".*" search_in="hdr" header="Via:" check_it="true" assign_to="via"/>
+      <ereg regexp=".*" search_in="hdr" header="From:" check_it="true" assign_to="from"/>
+      <ereg regexp=".*" search_in="hdr" header="To:" check_it="true" assign_to="to"/>
+      <ereg regexp=".*" search_in="hdr" header="Record-Route:" check_it="true" assign_to="rr"/>
+    </action>
+  </recv>
+  <Reference variables="inv"/>
+  <send>
+    <![CDATA[
+      SIP/2.0 183 Session Progress
+      [last_Via:]
+      [last_From:]
+      [last_To:];tag=uas[call_number]
+      [last_Call-ID:]
+      [last_CSeq:]
+      [last_Record-Route:]
+      Contact: <sip:bob@[local_ip]:[local_port]>
+      Require: 100rel
+      RSeq: 1
+      Content-Type: application/sdp
+      Content-Length: [len]
+
+      v=0
+      o=user1 53655765 2353687637 IN IP4 [local_ip]
+      s=-
+      c=IN IP4 [media_ip]
+      t=0 0
+      m=audio [media_port] RTP/AVP 0
+      a=rtpmap:0 PCMU/8000
+
+
+    ]]>
+  </send>
+  <recv request="INFO">
+    <action>
+      <ereg regexp="^ *3 INFO" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk42"/>
+    </action>
+  </recv>
+  <Reference variables="chk42"/>
+  <send>
+    <![CDATA[
+      SIP/2.0 200 OK
+      [last_Via:]
+      [last_From:]
+      [last_To:]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+  <recv request="PRACK">
+    <action>
+      <ereg regexp="^ *4 PRACK" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk43"/>
+      <ereg regexp="^ *1 2 INVITE" search_in="hdr" header="RAck:"
+            check_it="true" assign_to="chk44"/>
+    </action>
+  </recv>
+  <Reference variables="chk43,chk44"/>
+  <send>
+    <![CDATA[
+      SIP/2.0 200 OK
+      [last_Via:]
+      [last_From:]
+      [last_To:]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+  <recv request="INFO">
+    <action>
+      <ereg regexp=".*" search_in="hdr" header="Via:"
+            check_it="true" assign_to="chk46"/>
+      <ereg regexp=".*" search_in="hdr" header="From:"
+            check_it="true" assign_to="chk47"/>
+      <ereg regexp=".*" search_in="hdr" header="To:"
+            check_it="true" assign_to="chk48"/>
+      <ereg regexp=".*" search_in="hdr" header="Call-ID:"
+            check_it="true" assign_to="chk49"/>
+      <ereg regexp="^ *5 INFO" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk50"/>
+    </action>
+  </recv>
+  <send retrans="500">
+    <![CDATA[
+      SIP/2.0 200 OK
+      Via:[$via]
+      From:[$from]
+      To:[$to];tag=uas[call_number]
+      Call-ID: [call_id]
+      CSeq: 2 INVITE
+      Record-Route:[$rr]
+      Contact: <sip:bob@[local_ip]:[local_port]>
+      Content-Type: application/sdp
+      Content-Length: [len]
+
+      v=0
+      o=user1 53655765 2353687637 IN IP4 [local_ip]
+      s=-
+      c=IN IP4 [media_ip]
+      t=0 0
+      m=audio [media_port] RTP/AVP 0
+      a=rtpmap:0 PCMU/8000
+
+
+    ]]>
+  </send>
+  <recv request="ACK">
+    <action>
+      <ereg regexp="^ *2 ACK" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk45"/>
+    </action>
+  </recv>
+  <Reference variables="chk45"/>
+  <send>
+    <![CDATA[
+      SIP/2.0 200 OK
+      Via:[$chk46]
+      From:[$chk47]
+      To:[$chk48]
+      Call-ID:[$chk49]
+      CSeq:[$chk50]
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+  <recv request="BYE">
+    <action>
+      <ereg regexp="^ *6 BYE" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk51"/>
+    </action>
+  </recv>
+  <Reference variables="chk51"/>
+  <send>
+    <![CDATA[
+      SIP/2.0 200 OK
+      [last_Via:]
+      [last_From:]
+      [last_To:]
+      [last_Call-ID:]
+      [last_CSeq:]
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+</scenario>
