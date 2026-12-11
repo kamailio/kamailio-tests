@@ -12,13 +12,12 @@ RTPLOG="/tmp/rtpengine-${UNIT}.log"
 rm -f "${RTPLOG}"
 python3 ../../libs/rtpengine_mock.py "${RTPLOG}" 7722 &
 BGPIDS="$!"
-sleep 1
+wait_udp 7722 "$!"
 
 start_kamailio
 start_sipp uas 5080 -sn uas
 start_sipp srs 5072 -sf rejecting.xml
 start_sipp backup 5073 -sf recorder.xml
-sleep 1
 run_call uac.xml
 wait_sipp srs
 wait_sipp backup

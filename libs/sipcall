@@ -16,6 +16,42 @@ fail() {
 	FAILED=1
 }
 
+# udp_bound <port> [pid]: succeed if the UDP port is in use. The process id
+# narrows the check down where lsof is used.
+udp_bound() {
+	if [ -r /proc/net/udp ]; then
+		grep -q "^ *[0-9]*: [0-9A-F]*:$(printf '%04X' "$1") " /proc/net/udp
+	elif [ -n "$2" ]; then
+		lsof -nP -a -p "$2" -iUDP:"$1" > /dev/null 2>&1
+	else
+		lsof -nP -iUDP@127.0.0.1:"$1" > /dev/null 2>&1
+	fi
+}
+
+# wait_udp <port> [pid]: wait until a process listens on the UDP port. It gives
+# up when the process has ended, which is reported by whoever waits for it.
+wait_udp() {
+	local i
+	for ((i = 0; i < 200; i++)); do
+		udp_bound "$1" "$2" && return 0
+		if [ -n "$2" ] && ! kill -0 "$2" 2> /dev/null; then
+			return 0
+		fi
+		sleep 0.05
+	done
+	fail "nothing listens on UDP port $1"
+}
+
+# wait until the UDP port $1 is free again
+wait_udp_free() {
+	local i
+	for ((i = 0; i < 200; i++)); do
+		udp_bound "$1" || return 0
+		sleep 0.05
+	done
+	fail "UDP port $1 is still in use"
+}
+
 # sipp message log of the instance $1
 msglog() {
 	echo "/tmp/sipp-${UNIT}-$1.log"
@@ -24,9 +60,14 @@ msglog() {
 start_kamailio() {
 	echo "--- start kamailio -f ./kamailio-${UNIT}.cfg"
 	rm -f "${LOG}"
+	# a leftover instance would answer instead of the one started here
+	if udp_bound 5060; then
+		echo "FAILED: UDP port 5060 is already in use"
+		exit 1
+	fi
 	${KAMBIN} -P "${KAMPID}" -w "${KAMRUN}" -Y "${KAMRUN}" \
 		-f "./kamailio-${UNIT}.cfg" -a no -dd -E 2>&1 | tee "${LOG}" &
-	sleep 2
+	wait_udp 5060
 }
 
 # start_sipp <name> <port> <scenario options...>
@@ -39,6 +80,7 @@ start_sipp() {
 		> "/tmp/sipp-${UNIT}-${name}.out" 2>&1 &
 	eval "PID_${name}=$!"
 	BGPIDS="${BGPIDS} $!"
+	wait_udp "${port}" "$!"
 }
 
 # the sipp instance $1 has to complete its scenario
@@ -79,6 +121,6 @@ finish() {
 	for pid in ${BGPIDS}; do
 		kill "${pid}" 2> /dev/null
 	done
-	sleep 1
+	wait_udp_free 5060
 	exit ${FAILED}
 }

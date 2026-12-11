@@ -11,7 +11,6 @@ start_kamailio
 start_sipp uas 5080 -sn uas
 start_sipp rejected 5072 -sf child_rejected.xml
 start_sipp accepted 5073 -sf child_accepted.xml
-sleep 1
 run_call uac.xml
 wait_sipp rejected
 wait_sipp accepted
