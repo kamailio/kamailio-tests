@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<scenario name="caller">
+  <send retrans="500">
+    <![CDATA[
+      INVITE sip:bob@[remote_ip]:[remote_port] SIP/2.0
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      From: <sip:alice@[local_ip]:[local_port]>;tag=[call_number]
+      To: <sip:bob@[remote_ip]:[remote_port]>
+      Call-ID: [call_id]
+      CSeq: 1 INVITE
+      Max-Forwards: 70
+      Contact: <sip:alice@[local_ip]:[local_port]>
+      Content-Type: application/sdp
+      Content-Length: [len]
+
+      v=0
+      o=user1 53655765 2353687637 IN IP4 [local_ip]
+      s=-
+      c=IN IP4 [media_ip]
+      t=0 0
+      m=audio [media_port] RTP/AVP 0
+      a=rtpmap:0 PCMU/8000
+
+
+    ]]>
+  </send>
+  <recv response="100" optional="true"/>
+  <recv response="180" optional="true"/>
+  <recv response="200" rrs="true">
+    <action>
+      <ereg regexp="^ *1 INVITE" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk1"/>
+    </action>
+  </recv>
+  <Reference variables="chk1"/>
+  <send>
+    <![CDATA[
+      ACK [next_url] SIP/2.0
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      [routes]
+      From: <sip:alice@[local_ip]:[local_port]>;tag=[call_number]
+      To: <sip:bob@[remote_ip]:[remote_port]>[peer_tag_param]
+      Call-ID: [call_id]
+      CSeq: 1 ACK
+      Max-Forwards: 70
+      Contact: <sip:alice@[local_ip]:[local_port]>
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+  <pause milliseconds="500"/>
+  <send retrans="500">
+    <![CDATA[
+      INFO [next_url] SIP/2.0
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      [routes]
+      From: <sip:alice@[local_ip]:[local_port]>;tag=[call_number]
+      To: <sip:bob@[remote_ip]:[remote_port]>[peer_tag_param]
+      Call-ID: [call_id]
+      CSeq: 2 INFO
+      Max-Forwards: 70
+      Contact: <sip:alice@[local_ip]:[local_port]>
+      X-Trigger: yes
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+  <recv response="200">
+    <action>
+      <ereg regexp="^ *2 INFO" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk25"/>
+    </action>
+  </recv>
+  <Reference variables="chk25"/>
+  <pause milliseconds="1000"/>
+  <send retrans="500">
+    <![CDATA[
+      BYE [next_url] SIP/2.0
+      Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch]
+      [routes]
+      From: <sip:alice@[local_ip]:[local_port]>;tag=[call_number]
+      To: <sip:bob@[remote_ip]:[remote_port]>[peer_tag_param]
+      Call-ID: [call_id]
+      CSeq: 3 BYE
+      Max-Forwards: 70
+      Contact: <sip:alice@[local_ip]:[local_port]>
+      Content-Length: 0
+
+
+    ]]>
+  </send>
+  <recv response="200">
+    <action>
+      <ereg regexp="^ *3 BYE" search_in="hdr" header="CSeq:"
+            check_it="true" assign_to="chk26"/>
+    </action>
+  </recv>
+  <Reference variables="chk26"/>
+</scenario>
